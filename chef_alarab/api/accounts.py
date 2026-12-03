@@ -15,8 +15,10 @@ from frappe.utils import flt, getdate
 
 from chef_alarab.chef_alarab.doctype.daily_purchase_sheet.daily_purchase_sheet import (
 	ACCOUNTS_ROLES,
+	QTY_TOLERANCE,
 	require_role,
 )
+from chef_alarab.chef_alarab.doctype.chef_alarab_settings.chef_alarab_settings import assign_enabled
 from chef_alarab.chef_alarab.doctype.daily_purchase_sheet.purchase_invoice import lines_on_open_invoices
 
 
@@ -74,6 +76,8 @@ def sheet_summary(doc):
 		"total_required_qty": flt(doc.total_required_qty, 3),
 		"customers_count": len({d.customer for d in doc.sales_orders if d.customer}),
 		"new_orders": count_new_orders(doc),
+		# Chef Alarab Settings: off = no assigning on What to Buy.
+		"assign_enabled": assign_enabled(),
 		"total_amount": flt(doc.total_amount),
 		"items": [
 			{
@@ -84,6 +88,12 @@ def sheet_summary(doc):
 				"customer_breakdown": d.customer_breakdown,
 				"assigned_to": d.assigned_to,
 				"assigned_to_name": d.assigned_to_name,
+				"assigned_qty": flt(d.assigned_qty, 3),
+				"assignments": [
+					{"user": a.user, "user_name": a.user_name or a.user, "qty": flt(a.qty, 3)}
+					for a in doc.assignments
+					if a.item_code == d.item_code
+				],
 				"ordered_qty": flt(d.ordered_qty, 3),
 				"received_qty": flt(d.received_qty, 3),
 			}
@@ -177,16 +187,34 @@ def add_new_orders(sheet: str):
 
 
 @frappe.whitelist()
-def assign_staff(sheet: str, item_codes, user: str):
-	"""Give these items to one staff member (works on draft and submitted sheets)."""
+def assign_staff(sheet: str, item_codes, user: str, qty: float | None = None):
+	"""Give items to one staff member (draft and submitted sheets).
+
+	Each item's pending qty (Required Qty not given to anyone yet) goes to the user; with `qty` (one item only)
+	just that much, e.g. 10 of 100 → 90 stays pending. An item with nothing pending that is with one other
+	person moves to this user (change staff)."""
 	require_role(ACCOUNTS_ROLES, _("assign staff"))
+	if not assign_enabled():
+		frappe.throw(_("Assigning items to staff is turned off in Chef Alarab Settings."))
 	codes = set(frappe.parse_json(item_codes))
 	if not frappe.db.get_value("User", {"name": user, "enabled": 1}):
 		frappe.throw(_("User {0} is not active.").format(user))
 	doc = frappe.get_doc("Daily Purchase Sheet", sheet)
-	for row in doc.items:
-		if row.item_code in codes:
-			row.assigned_to = user
+	rows = [d for d in doc.items if d.item_code in codes]
+	if qty is not None and len(rows) != 1:
+		frappe.throw(_("A qty can only be given when assigning one item."))
+	for row in rows:
+		pending = doc.pending_to_assign(row)
+		if qty is not None:
+			if flt(qty) <= 0 or flt(qty) > pending + QTY_TOLERANCE:
+				frappe.throw(_("Enter a qty up to {0} {1} (pending to assign).").format(f"{pending:g}", row.uom))
+			doc.add_assignment(row, user, qty)
+		elif pending:
+			doc.add_assignment(row, user, pending)
+		else:
+			given = [a for a in doc.assignments if a.item_code == row.item_code]
+			if len(given) == 1:
+				given[0].user = user
 	doc.save()
 	return sheet_summary(doc)
 

@@ -1,0 +1,99 @@
+{
+ "actions": [],
+ "creation": "2026-12-04 20:00:00.000000",
+ "custom": 0,
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "item_code",
+  "item_name",
+  "qty",
+  "uom",
+  "col_conv",
+  "sheet_uom",
+  "sheet_qty",
+  "stock_uom",
+  "stock_qty"
+ ],
+ "fields": [
+  {
+   "columns": 3,
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Item",
+   "options": "Item",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "item_code.item_name",
+   "fieldname": "item_name",
+   "fieldtype": "Data",
+   "label": "Item Name",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Qty",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "uom",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "UOM",
+   "options": "UOM",
+   "reqd": 1
+  },
+  {
+   "fieldname": "col_conv",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "sheet_uom",
+   "fieldtype": "Link",
+   "label": "Sheet UOM",
+   "options": "UOM",
+   "read_only": 1
+  },
+  {
+   "description": "Qty in the sheet's unit; added to the sheet's Received Qty on submit.",
+   "fieldname": "sheet_qty",
+   "fieldtype": "Float",
+   "label": "Sheet Qty",
+   "read_only": 1
+  },
+  {
+   "fieldname": "stock_uom",
+   "fieldtype": "Link",
+   "label": "Base Unit",
+   "options": "UOM",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "stock_qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Qty in Base Unit",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-04 20:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Chef Alarab",
+ "name": "Van Receipt Item",
+ "owner": "Administrator",
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "editable_grid": 1,
+ "istable": 1,
+ "permissions": []
+}

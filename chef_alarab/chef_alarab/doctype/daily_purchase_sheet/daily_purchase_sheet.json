@@ -13,6 +13,8 @@
   "currency",
   "sec_items",
   "items",
+  "sec_staff",
+  "assignments",
   "sec_suppliers",
   "supplier_lines",
   "sec_totals",
@@ -92,7 +94,20 @@
    "options": "Daily Purchase Sheet Item"
   },
   {
-   "description": "Who sold what, at what rate. One line per supplier per item \u2014 e.g. Tomato: Supplier A 10 Kg, Supplier B 90 Kg.",
+   "fieldname": "sec_staff",
+   "fieldtype": "Section Break",
+   "label": "Staff",
+   "description": "Who buys how much of each item, e.g. Cucumber: Ravi 10 Kg, Ali 90 Kg."
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "assignments",
+   "fieldtype": "Table",
+   "label": "Assigned Staff",
+   "options": "Daily Purchase Sheet Assignment"
+  },
+  {
+   "description": "Who sold what, at what rate. One line per supplier per item — e.g. Tomato: Supplier A 10 Kg, Supplier B 90 Kg.",
    "fieldname": "sec_suppliers",
    "fieldtype": "Section Break",
    "label": "Supplier Purchases"
@@ -179,7 +194,7 @@
  ],
  "is_submittable": 1,
  "links": [],
- "modified": "2026-11-10 17:30:00.000000",
+ "modified": "2026-12-02 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Chef Alarab",
  "name": "Daily Purchase Sheet",

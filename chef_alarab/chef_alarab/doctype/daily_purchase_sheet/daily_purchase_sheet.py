@@ -11,6 +11,7 @@ from frappe.utils import flt
 
 ACCOUNTS_ROLES = {"Accounts User", "Accounts Manager", "System Manager"}
 STOCK_ROLES = {"Stock User", "Stock Manager", "System Manager"}
+QTY_TOLERANCE = 0.001  # float noise when assigned qty is compared with Required Qty
 
 
 def require_role(roles, action):
@@ -66,6 +67,7 @@ class DailyPurchaseSheet(Document):
 		self.validate_duplicate_items()
 		self.validate_duplicate_sales_orders()
 		self.validate_supplier_lines()
+		self.sync_assignments()
 		self.calculate_totals()
 		self.set_status()
 
@@ -75,6 +77,7 @@ class DailyPurchaseSheet(Document):
 		self.validate_billed_lines_unchanged()
 		self.validate_duplicate_items()
 		self.validate_supplier_lines()
+		self.sync_assignments()
 		self.calculate_totals()
 		self.set_status()
 
@@ -132,6 +135,9 @@ class DailyPurchaseSheet(Document):
 					"assigned_to": old.assigned_to if old else None,
 				},
 			)
+
+		codes = {d.item_code for d in self.items}
+		self.set("assignments", [a for a in self.assignments if a.item_code in codes])
 
 		self.set("sales_orders", [])
 		for so in sorted({r.sales_order for r in rows}):
@@ -309,6 +315,61 @@ class DailyPurchaseSheet(Document):
 					)
 				)
 			seen.add(key)
+
+	def sync_assignments(self):
+		"""Staff rows → item row: Assigned Qty = their total, Staff = the one with the most.
+
+		The desk form and old sheets set Staff on the item row: with no staff row yet that becomes one row
+		for the whole Required Qty; changing Staff on an item with one staff row moves that row."""
+		items = {d.item_code: d for d in self.items}
+		by_item = defaultdict(list)
+		for a in self.assignments:
+			row = items.get(a.item_code)
+			if not row:
+				frappe.throw(_("Staff row #{0}: Item {1} is not in this sheet.").format(a.idx, frappe.bold(a.item_code)))
+			if flt(a.qty) <= 0:
+				frappe.throw(_("Staff row #{0}: enter the qty for {1}.").format(a.idx, a.user))
+			a.item_name, a.uom = row.item_name, row.uom
+			a.user_name = frappe.get_cached_value("User", a.user, "full_name")
+			by_item[a.item_code].append(a)
+
+		before = self.get_doc_before_save()
+		staff_before = {d.name: d.assigned_to for d in before.items} if before else {}
+		for row in self.items:
+			rows = by_item[row.item_code]
+			if row.assigned_to and not rows and flt(row.required_qty) > 0:
+				rows.append(self.add_assignment(row, row.assigned_to, row.required_qty))
+			elif row.assigned_to and len(rows) == 1 and staff_before.get(row.name, row.assigned_to) != row.assigned_to:
+				rows[0].user = row.assigned_to
+				rows[0].user_name = frappe.get_cached_value("User", row.assigned_to, "full_name")
+			main = max(rows, key=lambda a: flt(a.qty), default=None)
+			row.assigned_qty = flt(sum(flt(a.qty) for a in rows), 3)
+			row.assigned_to = main.user if main else None
+			row.assigned_to_name = main.user_name if main else None
+
+	def add_assignment(self, row, user, qty):
+		"""Give `qty` of an item to a staff member (added to what they already have of it)."""
+		existing = next((a for a in self.assignments if a.item_code == row.item_code and a.user == user), None)
+		if existing:
+			existing.qty = flt(flt(existing.qty) + flt(qty), 3)
+			return existing
+		return self.append(
+			"assignments",
+			{
+				"item_code": row.item_code,
+				"item_name": row.item_name,
+				"uom": row.uom,
+				"user": user,
+				"user_name": frappe.get_cached_value("User", user, "full_name"),
+				"qty": flt(qty, 3),
+			},
+		)
+
+	def pending_to_assign(self, row):
+		"""Required Qty of an item not given to any staff yet."""
+		given = sum(flt(a.qty) for a in self.assignments if a.item_code == row.item_code)
+		left = flt(row.required_qty) - given
+		return flt(left, 3) if left > QTY_TOLERANCE else 0
 
 	def validate_duplicate_items(self):
 		seen = set()

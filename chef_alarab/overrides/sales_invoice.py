@@ -1,0 +1,15 @@
+# Copyright (c) 2026, Chef Al Arab and contributors
+# For license information, please see license.txt
+"""Sales Invoice: allow a different UOM than the Sales Order / Delivery Note row.
+
+Customer orders BOX-10KG but we may deliver and bill BOX-14KG; the SI must save with the real UOM.
+"""
+
+from erpnext.accounts.doctype.sales_invoice.sales_invoice import SalesInvoice as BaseSalesInvoice
+
+
+class SalesInvoice(BaseSalesInvoice):
+	def compare_values(self, ref_doc, fields, doc=None):
+		if "Sales Order Item" in ref_doc or "Delivery Note Item" in ref_doc:
+			fields = [f for f in fields if f[0] not in ("uom", "conversion_factor")]
+		return super().compare_values(ref_doc, fields, doc)

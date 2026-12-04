@@ -134,7 +134,6 @@ after_migrate = ["chef_alarab.home_reports.add_reports_card"]
 # Override standard doctype classes
 
 override_doctype_class = {
-	"Purchase Invoice": "chef_alarab.overrides.purchase_invoice.PurchaseInvoice",
 	"Delivery Note": "chef_alarab.overrides.delivery_note.DeliveryNote",
 	"Sales Invoice": "chef_alarab.overrides.sales_invoice.SalesInvoice",
 }

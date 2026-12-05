@@ -5,7 +5,11 @@
 Customer orders BOX-10KG but we may deliver and bill BOX-14KG; the SI must save with the real UOM.
 """
 
-from erpnext.accounts.doctype.sales_invoice.sales_invoice import SalesInvoice as BaseSalesInvoice
+try:
+	# kenz_trading also overrides Sales Invoice (inclusive VAT rounding); keep its behaviour.
+	from kenz_trading.overrides.sales_invoice_override import CustomSalesInvoice as BaseSalesInvoice
+except ImportError:
+	from erpnext.accounts.doctype.sales_invoice.sales_invoice import SalesInvoice as BaseSalesInvoice
 
 
 class SalesInvoice(BaseSalesInvoice):
